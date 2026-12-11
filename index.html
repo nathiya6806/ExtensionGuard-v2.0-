@@ -1,0 +1,1956 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExtensionGuard — Browser Extension Security &amp; Permission Auditor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #070c12;
+  --bg-elevated: #0c141f;
+  --surface: #101a28;
+  --surface-2: #162336;
+  --surface-hover: #1b2c42;
+  --border: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(16, 185, 129, 0.42);
+  --text: #eef4f8;
+  --text-soft: #9fb0c4;
+  --muted: #6e8299;
+  --accent: #10b981;
+  --accent-2: #06b6d4;
+  --accent-glow: rgba(16, 185, 129, 0.22);
+  --crit: #ef4444;
+  --high: #f97316;
+  --med: #f59e0b;
+  --low: #10b981;
+  --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  --radius: 16px;
+}
+
+html[data-theme="light"] {
+  --bg: #eef4f2;
+  --bg-elevated: #f8fbfa;
+  --surface: #ffffff;
+  --surface-2: #f1f7f5;
+  --surface-hover: #e4f0ec;
+  --border: rgba(15, 35, 31, 0.12);
+  --border-strong: rgba(13, 118, 92, 0.45);
+  --text: #0f2420;
+  --text-soft: #435e58;
+  --muted: #6c857f;
+  --accent: #0d765c;
+  --accent-2: #0284c7;
+  --accent-glow: rgba(13, 118, 92, 0.14);
+  --crit: #dc2626;
+  --high: #ea580c;
+  --med: #d97706;
+  --low: #059669;
+  --shadow: 0 12px 32px rgba(15, 36, 32, 0.08);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 45% at 88% 0%, rgba(6, 182, 212, 0.12), transparent 55%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px;
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+.mono { font-family: 'JetBrains Mono', Consolas, monospace; }
+.display { font-family: 'Space Grotesk', 'IBM Plex Sans', sans-serif; }
+
+/* Navbar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  backdrop-filter: blur(16px);
+  background: color-mix(in srgb, var(--bg-elevated) 84%, transparent);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--text);
+}
+.brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(6,182,212,0.22));
+  border: 1px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 20px var(--accent-glow);
+}
+.brand-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.brand-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--accent);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+.nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.nav-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-soft);
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.nav-tab:hover { color: var(--text); background: var(--surface-2); }
+.nav-tab.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  box-shadow: 0 4px 14px var(--accent-glow);
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pill-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pill-btn:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+
+/* Container */
+.container {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 24px 24px 60px;
+}
+
+/* Hero Opening Section */
+.hero {
+  display: grid;
+  grid-template-columns: 1.25fr 0.95fr;
+  gap: 24px;
+  align-items: center;
+  padding: 28px;
+  margin-bottom: 24px;
+  border-radius: 22px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 92%, var(--accent) 8%), var(--bg-elevated));
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 85% 20%, rgba(6, 182, 212, 0.12), transparent 45%);
+  pointer-events: none;
+}
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  padding: 5px 12px;
+  border-radius: 999px;
+  margin-bottom: 14px;
+}
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+  70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+.hero h1 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 1.12;
+  margin: 0 0 12px;
+  letter-spacing: -0.025em;
+}
+.hero h1 span {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-sub {
+  color: var(--text-soft);
+  font-size: 15.5px;
+  margin: 0 0 20px;
+  max-width: 60ch;
+}
+.hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.btn-primary {
+  border: none;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  padding: 11px 18px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 22px var(--accent-glow);
+  transition: transform 0.15s ease, filter 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.btn-secondary {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 10px 15px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.btn-secondary:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Hero Right: Interactive Quick-Launch Deck */
+.hero-deck {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+}
+.hero-deck-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.sample-deck-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.deck-card {
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  transition: 0.16s ease;
+}
+.deck-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  transform: translateY(-2px);
+}
+.deck-card-title { font-weight: 700; font-size: 13.5px; margin-bottom: 4px; }
+.deck-card-meta { font-size: 11.5px; color: var(--text-soft); }
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.hstat { text-align: center; }
+.hstat strong { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: var(--accent); }
+.hstat span { font-size: 11px; color: var(--muted); }
+
+/* Views */
+.view { display: none; }
+.view.active { display: block; animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Scanner Grid */
+.scanner-grid {
+  display: grid;
+  grid-template-columns: minmax(360px, 0.95fr) minmax(420px, 1.15fr);
+  gap: 22px;
+  align-items: start;
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.panel-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 14px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* Dropzone */
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px dashed var(--border-strong);
+  border-radius: 14px;
+  padding: 20px 16px;
+  text-align: center;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  transition: 0.18s ease;
+}
+.dropzone:hover, .dropzone.over {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: var(--accent);
+}
+.dropzone strong { font-size: 14.5px; }
+.dropzone span { font-size: 12.5px; color: var(--text-soft); }
+.pkg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(6, 182, 212, 0.14);
+  color: var(--accent-2);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+}
+
+/* Editor Toolbar */
+.editor-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+.json-status {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+}
+.json-status.ok { background: rgba(16,185,129,0.14); color: var(--low); }
+.json-status.err { background: rgba(239,68,68,0.15); color: var(--crit); }
+.editor-mini-btns { display: flex; gap: 6px; }
+.mini-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-soft);
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mini-btn:hover { color: var(--text); border-color: var(--border-strong); }
+
+textarea.code-input {
+  width: 100%;
+  height: 255px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+textarea.code-input:focus { border-color: var(--accent); }
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* History */
+.history-box { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.history-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.hist-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+.hist-item:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.hist-name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-sub { font-size: 11.5px; color: var(--muted); }
+.score-chip {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Report Right Column */
+.empty-state {
+  text-align: center;
+  padding: 28px 14px;
+}
+.empty-shield {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 14px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(16,185,129,0.16), rgba(6,182,212,0.14));
+  border: 1px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+}
+.feature-checklist {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  text-align: left;
+  margin-top: 20px;
+}
+.fcheck {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.fcheck strong { display: block; margin-bottom: 3px; color: var(--text); }
+.fcheck span { font-size: 12px; color: var(--text-soft); }
+
+/* Score Overview Card */
+.report-top {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 20px;
+  align-items: center;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.gauge-wrap {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  display: grid;
+  place-items: center;
+}
+.gauge-svg { transform: rotate(-90deg); width: 148px; height: 148px; }
+.gauge-bg { fill: none; stroke: var(--surface-2); stroke-width: 12; }
+.gauge-fg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-dasharray: 377;
+  stroke-dashoffset: 377;
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+}
+.gauge-center {
+  position: absolute;
+  text-align: center;
+}
+.gauge-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1;
+}
+.gauge-of { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+
+.verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+.ext-title { margin: 0 0 4px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; }
+.ext-desc { margin: 0 0 10px; font-size: 13.5px; color: var(--text-soft); }
+.meta-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.meta-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-soft);
+}
+
+.advice-banner {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border-left: 4px solid var(--accent);
+  font-size: 13.5px;
+}
+
+/* Attack Chains */
+.chains-box { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.chain-alert {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.11);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.chain-alert strong { display: block; font-size: 13.5px; color: #fca5a5; }
+html[data-theme="light"] .chain-alert strong { color: #b91c1c; }
+.chain-alert span { font-size: 12.5px; color: var(--text-soft); }
+
+/* Radar Section */
+.radar-panel {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 16px;
+  align-items: center;
+}
+.radar-bars { display: flex; flex-direction: column; gap: 9px; }
+.rbar-row { font-size: 12px; }
+.rbar-head { display: flex; justify-content: space-between; margin-bottom: 3px; font-weight: 600; }
+.rbar-track { height: 7px; border-radius: 999px; background: var(--bg-elevated); overflow: hidden; }
+.rbar-fill { height: 100%; border-radius: 999px; transition: width 0.6s ease; }
+
+/* Sub-tabs inside Report */
+.subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+.subtab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-soft);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.subtab:hover { background: var(--surface-2); color: var(--text); }
+.subtab.active { background: var(--surface-2); border-color: var(--border-strong); color: var(--accent); }
+
+.subpanel { display: none; margin-top: 14px; }
+.subpanel.active { display: block; }
+
+.filter-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.fpill {
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fpill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Finding Cards */
+.finding-card {
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--muted);
+  margin-bottom: 10px;
+}
+.finding-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+.finding-name { font-weight: 700; font-size: 14px; font-family: 'JetBrains Mono', monospace; }
+.finding-tags { display: flex; gap: 6px; align-items: center; }
+.tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-soft);
+}
+.finding-reason { font-size: 13.5px; color: var(--text); margin: 4px 0; }
+.finding-mit {
+  font-size: 12.5px;
+  color: var(--text-soft);
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+/* Permissions & Hosts Subtab */
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0 16px; }
+.perm-chip {
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.perm-chip.safe { border-color: rgba(16,185,129,0.4); color: var(--low); background: rgba(16,185,129,0.09); }
+.perm-chip.broad { border-color: rgba(239,68,68,0.45); color: var(--crit); background: rgba(239,68,68,0.1); }
+
+/* Hardening Code Preview */
+.hardened-pre {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  overflow-x: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 290px;
+}
+
+/* Export Bar */
+.export-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* Compare View */
+.compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+.diff-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.diff-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.diff-box h4 { margin: 0 0 10px; font-size: 14px; }
+
+/* Catalog View */
+.catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+.search-input {
+  flex: 1;
+  min-width: 240px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+}
+.search-input:focus { border-color: var(--accent); }
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+/* Guide View */
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.step-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+}
+.step-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  margin-bottom: 10px;
+}
+.path-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  word-break: break-all;
+}
+
+.toast {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  padding: 10px 16px;
+  border-radius: 11px;
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: 0.2s ease;
+  z-index: 60;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+
+footer {
+  text-align: center;
+  padding: 20px;
+  color: var(--muted);
+  font-size: 12.5px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 980px) {
+  .hero, .scanner-grid, .compare-grid, .radar-panel { grid-template-columns: 1fr; }
+  .report-top { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .meta-pills { justify-content: center; }
+  .feature-checklist { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="#scanner-anchor" class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z" stroke="#10b981" stroke-width="2" fill="rgba(16,185,129,0.14)"/>
+          <path d="M9.5 12.2L11.2 13.9L15 10" stroke="#06b6d4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">ExtensionGuard</div>
+      </div>
+      <span class="brand-badge">v2.0 • Local Engine</span>
+    </a>
+
+    <nav class="nav-tabs" aria-label="Primary sections">
+      <button class="nav-tab active" data-view="scanner">🔍 Audit Scanner</button>
+      <button class="nav-tab" data-view="compare">⚖️ Compare Diff</button>
+      <button class="nav-tab" data-view="catalog">📚 Permission Matrix</button>
+      <button class="nav-tab" data-view="guide">❓ How to Inspect</button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="pill-btn" id="langToggle" title="Toggle English / Tamil explanations">🌐 <span id="langLabel">தமிழ்</span></button>
+      <button class="pill-btn" id="themeToggle" title="Toggle Light / Dark theme">☀️ Light</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- Opening Hero Section -->
+  <section class="hero" aria-label="ExtensionGuard overview">
+    <div>
+      <div class="hero-kicker"><span class="pulse-dot"></span> Zero-Upload Local Audit • Supports manifest.json, .zip &amp; .crx</div>
+      <h1 class="display">Expose what a browser extension can <span>really do</span> before you trust it.</h1>
+      <p class="hero-sub">
+        Browser extensions often ask for broad access to cookies, tabs, clipboard, and every website you visit.
+        ExtensionGuard scores 31+ risky permissions, detects dangerous attack chains, maps a 5-axis threat radar, and generates a hardened manifest.
+      </p>
+      <div class="hero-cta-row">
+        <button class="btn-primary" id="ctaScan">⚡ Launch Manifest Scanner</button>
+        <button class="btn-secondary" id="ctaRisky">🚨 Demo Risky Extension</button>
+        <button class="btn-secondary" id="ctaCompare">⚖️ Compare Two Versions</button>
+      </div>
+    </div>
+
+    <div class="hero-deck">
+      <div class="hero-deck-header">
+        <span>Instant Live Demos</span>
+        <span>Click to audit</span>
+      </div>
+      <div class="sample-deck-grid" id="heroSamples">
+        <!-- Populated dynamically from /samples -->
+      </div>
+      <div class="hero-stats">
+        <div class="hstat"><strong>31+</strong><span>Risky Permissions</span></div>
+        <div class="hstat"><strong>5-Axis</strong><span>Threat Radar</span></div>
+        <div class="hstat"><strong>EN / தமிழ்</strong><span>Bilingual Audit</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 1: AUDIT SCANNER -->
+  <section id="view-scanner" class="view active">
+    <div id="scanner-anchor" class="scanner-grid">
+      <!-- Left Input Panel -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>1. Load Extension or Manifest</span>
+          <span class="json-status" id="jsonStatus">Waiting for input</span>
+        </div>
+
+        <label class="dropzone" id="dropzone">
+          <strong>Drop <span class="mono">manifest.json</span>, <span class="mono">.zip</span>, or <span class="mono">.crx</span> here</strong>
+          <span>or click to browse from your computer — analysed 100% locally on 127.0.0.1</span>
+          <input type="file" id="fileInput" accept=".json,.zip,.crx" hidden>
+          <span class="pkg-pill" id="pkgBadge" style="display:none"></span>
+        </label>
+
+        <div class="editor-bar">
+          <span style="font-size:12.5px;color:var(--text-soft);font-weight:600">Manifest JSON Editor</span>
+          <div class="editor-mini-btns">
+            <button class="mini-btn" id="btnFormat" title="Prettify JSON">Format</button>
+            <button class="mini-btn" id="btnPaste" title="Paste from clipboard">Paste</button>
+            <button class="mini-btn" id="btnClear">Clear</button>
+          </div>
+        </div>
+
+        <textarea id="manifestText" class="code-input" spellcheck="false" aria-label="manifest.json contents" placeholder='{
+  "manifest_version": 3,
+  "name": "Example Extension",
+  "permissions": ["storage", "activeTab"]
+}'></textarea>
+
+        <div class="action-row">
+          <button class="btn-primary" id="btnAnalyse">🛡️ Analyse Extension</button>
+          <button class="btn-secondary" id="btnLoadRisky">Load Risky Sample</button>
+          <button class="btn-secondary" id="btnLoadSafe">Load Safe Sample</button>
+        </div>
+
+        <div class="history-box">
+          <div class="panel-title" style="margin-bottom:6px;font-size:15px">
+            <span>Recent Scans</span>
+            <button class="mini-btn" id="btnClearHistory">Clear history</button>
+          </div>
+          <div class="history-list" id="historyList"></div>
+        </div>
+      </div>
+
+      <!-- Right Report Panel -->
+      <div class="panel" id="reportPanel">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-shield">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z" stroke="#10b981" stroke-width="2" fill="rgba(16,185,129,0.16)"/>
+              <circle cx="12" cy="12" r="3" stroke="#06b6d4" stroke-width="2"/>
+            </svg>
+          </div>
+          <h2 class="display" id="emptyHeading" style="margin:0 0 6px">Ready to Audit</h2>
+          <p id="emptySub" style="margin:0;color:var(--text-soft);font-size:14px">
+            Drop a <span class="mono">manifest.json</span> / <span class="mono">.crx</span> / <span class="mono">.zip</span> file or pick a live demo above to generate a security breakdown.
+          </p>
+          <div class="feature-checklist">
+            <div class="fcheck"><strong>🎯 Attack Chain Detection</strong><span>Flags deadly combos like cookies + &lt;all_urls&gt; or nativeMessaging + scripting.</span></div>
+            <div class="fcheck"><strong>📡 5-Axis Threat Radar</strong><span>Scores Data Access, Network, Code/DOM, System Control, and Hygiene.</span></div>
+            <div class="fcheck"><strong>🛠️ Auto-Hardening Diff</strong><span>Generates a safer least-privilege manifest.json you can copy immediately.</span></div>
+            <div class="fcheck"><strong>📦 Archive Extraction</strong><span>Extracts manifest.json and counts JS/WASM binaries inside .crx/.zip files.</span></div>
+          </div>
+        </div>
+
+        <div id="reportContent" style="display:none">
+          <div class="report-top">
+            <div class="gauge-wrap">
+              <svg class="gauge-svg" viewBox="0 0 140 140">
+                <circle class="gauge-bg" cx="70" cy="70" r="60"/>
+                <circle class="gauge-fg" id="gaugeCircle" cx="70" cy="70" r="60"/>
+              </svg>
+              <div class="gauge-center">
+                <div class="gauge-num" id="scoreNum">0</div>
+                <div class="gauge-of">/ 100 RISK</div>
+              </div>
+            </div>
+
+            <div>
+              <div class="verdict-badge" id="verdictBadge">LOW RISK</div>
+              <h2 class="ext-title" id="extName">Extension Name</h2>
+              <p class="ext-desc" id="extDesc"></p>
+              <div class="meta-pills" id="metaPills"></div>
+            </div>
+          </div>
+
+          <div class="advice-banner" id="adviceBanner" aria-live="polite"></div>
+
+          <div class="chains-box" id="chainsBox"></div>
+
+          <div class="radar-panel">
+            <svg id="radarSvg" width="210" height="190" viewBox="0 0 210 190" aria-label="5-Axis Threat Radar"></svg>
+            <div class="radar-bars" id="radarBars"></div>
+          </div>
+
+          <div class="subtabs">
+            <button class="subtab active" data-subtab="findings">Findings (<span id="countFindings">0</span>)</button>
+            <button class="subtab" data-subtab="perms">Permissions &amp; Hosts</button>
+            <button class="subtab" data-subtab="harden">Hardening Advisor</button>
+          </div>
+
+          <div id="subtab-findings" class="subpanel active">
+            <div class="filter-pills" id="severityFilters">
+              <button class="fpill active" data-sev="All">All</button>
+              <button class="fpill" data-sev="Critical">Critical</button>
+              <button class="fpill" data-sev="High">High</button>
+              <button class="fpill" data-sev="Medium">Medium</button>
+              <button class="fpill" data-sev="Low">Low</button>
+            </div>
+            <div id="findingsList"></div>
+          </div>
+
+          <div id="subtab-perms" class="subpanel">
+            <h4 style="margin:0 0 6px;font-size:13.5px">Host &amp; Website Access Scope</h4>
+            <div class="chip-wrap" id="hostChips"></div>
+            <h4 style="margin:0 0 6px;font-size:13.5px">Requested Risky Permissions</h4>
+            <div class="chip-wrap" id="permChips"></div>
+            <h4 style="margin:0 0 6px;font-size:13.5px">Optional Permissions (Granted On-Demand)</h4>
+            <div class="chip-wrap" id="optPermChips"></div>
+            <h4 style="margin:0 0 6px;font-size:13.5px">Low-Risk / Benign Permissions</h4>
+            <div id="benignList"></div>
+          </div>
+
+          <div id="subtab-harden" class="subpanel">
+            <h4 style="margin:0 0 8px;font-size:14px">Recommended Security Improvements</h4>
+            <ul id="recList" style="padding-left:18px;margin:0 0 14px;font-size:13.5px;color:var(--text-soft)"></ul>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <strong style="font-size:13.5px">Suggested Hardened manifest.json</strong>
+              <button class="mini-btn" id="btnCopyHardened">📋 Copy Hardened JSON</button>
+            </div>
+            <pre class="hardened-pre" id="hardenedPre"></pre>
+          </div>
+
+          <div class="export-bar">
+            <button class="btn-secondary" id="btnCopySummary">📋 Copy Summary</button>
+            <button class="btn-secondary" id="btnDownloadMd">📝 Download .MD</button>
+            <button class="btn-secondary" id="btnDownloadTxt">📄 Download .TXT</button>
+            <button class="btn-secondary" id="btnDownloadJson">📦 Download .JSON</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: COMPARE DIFF -->
+  <section id="view-compare" class="view">
+    <div class="panel">
+      <div class="panel-title">
+        <span>⚖️ Compare Two Extension Versions or Alternatives</span>
+        <button class="btn-secondary" id="btnDemoCompare">⚡ Load "Safe v1.0 → Hijacked v2.1" Demo</button>
+      </div>
+      <p style="margin:0 0 16px;color:var(--text-soft);font-size:14px">
+        Detect permission creep and supply-chain takeovers by comparing an older trusted version (or Extension A) against a newer update (or Extension B).
+      </p>
+
+      <div class="compare-grid">
+        <div>
+          <label style="font-weight:700;font-size:13.5px;display:block;margin-bottom:6px">Manifest A (Baseline / v1.0)</label>
+          <textarea id="compareA" class="code-input" style="height:210px" placeholder="Paste baseline manifest.json..."></textarea>
+        </div>
+        <div>
+          <label style="font-weight:700;font-size:13.5px;display:block;margin-bottom:6px">Manifest B (Updated / Alternative)</label>
+          <textarea id="compareB" class="code-input" style="height:210px" placeholder="Paste updated manifest.json..."></textarea>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btnRunCompare">⚖️ Compare Risk Delta</button>
+
+      <div id="compareResult" style="margin-top:20px;display:none"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: PERMISSION MATRIX -->
+  <section id="view-catalog" class="view">
+    <div class="panel">
+      <div class="panel-title">
+        <span>📚 Browser Extension Permission Encyclopedia</span>
+      </div>
+      <div class="catalog-controls">
+        <input type="search" id="catalogSearch" class="search-input" placeholder="Search permission (e.g. cookies, debugger, proxy, tabs)...">
+        <div class="filter-pills" id="catalogCats" style="margin:0">
+          <button class="fpill active" data-cat="All">All</button>
+          <button class="fpill" data-cat="Data Access">Data Access</button>
+          <button class="fpill" data-cat="Network & Traffic">Network &amp; Traffic</button>
+          <button class="fpill" data-cat="Code & DOM">Code &amp; DOM</button>
+          <button class="fpill" data-cat="System & Control">System &amp; Control</button>
+          <button class="fpill" data-cat="Safe">Safe / Benign</button>
+        </div>
+      </div>
+      <div class="catalog-grid" id="catalogGrid"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: HOW TO INSPECT GUIDE -->
+  <section id="view-guide" class="view">
+    <div class="panel">
+      <div class="panel-title">
+        <span>❓ How to Get Any Extension's manifest.json or .crx</span>
+      </div>
+      <p style="margin:0;color:var(--text-soft);font-size:14px">
+        You can inspect extensions already installed in Chrome, Edge, or Brave without uploading anything to the internet.
+      </p>
+      <div class="guide-grid">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <h3 style="margin:0 0 6px;font-size:16px">Find the Extension ID</h3>
+          <p style="margin:0;font-size:13.5px;color:var(--text-soft)">
+            Open <span class="mono">chrome://extensions</span> (or <span class="mono">edge://extensions</span>), toggle on <strong>Developer mode</strong> in the top right, and copy the 32-character Extension ID.
+          </p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <h3 style="margin:0 0 6px;font-size:16px">Open Its Local Folder</h3>
+          <p style="margin:0;font-size:13.5px;color:var(--text-soft)">
+            Navigate to your browser profile's Extensions directory on Windows:
+          </p>
+          <div class="path-box" id="winPath">%LOCALAPPDATA%\Google\Chrome\User Data\Default\Extensions</div>
+          <button class="mini-btn" id="btnCopyPath" style="margin-top:8px">📋 Copy Windows Path</button>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <h3 style="margin:0 0 6px;font-size:16px">Drop &amp; Audit Here</h3>
+          <p style="margin:0;font-size:13.5px;color:var(--text-soft)">
+            Open the ID folder → version folder → drag <span class="mono">manifest.json</span> (or any packed <span class="mono">.crx</span> / <span class="mono">.zip</span>) directly into the Audit Scanner dropzone.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  ExtensionGuard • Static manifest &amp; permission auditor. Runs 100% locally in Python — manifest checks highlight privilege exposure and do not inspect obfuscated runtime JS.
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const SEV_COLOR = { Critical: "var(--crit)", High: "var(--high)", Medium: "var(--med)", Low: "var(--low)" };
+const SEV_BG = {
+  Critical: "rgba(239,68,68,0.14)",
+  High: "rgba(249,115,22,0.14)",
+  Medium: "rgba(245,158,11,0.14)",
+  Low: "rgba(16,185,129,0.14)"
+};
+
+let currentResult = null;
+let samples = [];
+let catalogData = { risky: [], safe: [] };
+let tamilMode = false;
+let activeSeverity = "All";
+let activeCat = "All";
+let scanHistory = [];
+let pendingPackageBytes = null;
+
+try { scanHistory = JSON.parse(localStorage.getItem("eg-history-v2")) || []; } catch {}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2300);
+}
+
+/* Theme & Language */
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  $("themeToggle").textContent = theme === "dark" ? "☀️ Light" : "🌙 Dark";
+  try { localStorage.setItem("eg-theme", theme); } catch {}
+}
+applyTheme((() => { try { return localStorage.getItem("eg-theme") || "dark"; } catch { return "dark"; } })());
+
+$("themeToggle").onclick = () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  applyTheme(next);
+};
+
+$("langToggle").onclick = () => {
+  tamilMode = !tamilMode;
+  $("langLabel").textContent = tamilMode ? "English" : "தமிழ்";
+  if (currentResult) renderReport(currentResult);
+  toast(tamilMode ? "Switched explanations to தமிழ்" : "Switched explanations to English");
+};
+
+/* View Switching */
+function switchView(name) {
+  document.querySelectorAll(".nav-tab").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
+}
+document.querySelectorAll(".nav-tab").forEach(b => {
+  b.onclick = () => switchView(b.dataset.view);
+});
+
+$("ctaScan").onclick = () => {
+  switchView("scanner");
+  $("scanner-anchor").scrollIntoView({ behavior: "smooth" });
+  $("manifestText").focus();
+};
+$("ctaCompare").onclick = () => {
+  switchView("compare");
+  $("view-compare").scrollIntoView({ behavior: "smooth" });
+};
+
+/* Report Sub-tabs */
+document.querySelectorAll(".subtab").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".subtab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".subpanel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    $("subtab-" + btn.dataset.subtab).classList.add("active");
+  };
+});
+
+/* JSON Status Indicator */
+function checkJsonSyntax() {
+  const raw = $("manifestText").value.trim();
+  const status = $("jsonStatus");
+  if (!raw) {
+    status.textContent = "Waiting for input";
+    status.className = "json-status";
+    return false;
+  }
+  try {
+    const obj = JSON.parse(raw);
+    const lines = raw.split(/\r?\n/).length;
+    if (typeof obj === "object" && obj !== null && "manifest_version" in obj) {
+      status.textContent = `✓ Valid MV${obj.manifest_version} JSON • ${lines} lines`;
+      status.className = "json-status ok";
+      return true;
+    }
+    status.textContent = "Missing 'manifest_version'";
+    status.className = "json-status err";
+    return false;
+  } catch {
+    status.textContent = "✗ Syntax error in JSON";
+    status.className = "json-status err";
+    return false;
+  }
+}
+
+$("manifestText").addEventListener("input", () => {
+  pendingPackageBytes = null;
+  $("pkgBadge").style.display = "none";
+  checkJsonSyntax();
+});
+$("manifestText").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") analyseCurrent();
+});
+
+$("btnFormat").onclick = () => {
+  try {
+    const parsed = JSON.parse($("manifestText").value);
+    $("manifestText").value = JSON.stringify(parsed, null, 2);
+    checkJsonSyntax();
+    toast("Formatted JSON");
+  } catch {
+    toast("Fix JSON syntax before formatting");
+  }
+};
+$("btnPaste").onclick = async () => {
+  try {
+    const txt = await navigator.clipboard.readText();
+    if (txt) loadManifestText(txt, true);
+  } catch {
+    toast("Clipboard paste blocked — use Ctrl+V in the editor");
+  }
+};
+$("btnClear").onclick = () => {
+  $("manifestText").value = "";
+  $("fileInput").value = "";
+  pendingPackageBytes = null;
+  $("pkgBadge").style.display = "none";
+  currentResult = null;
+  $("reportContent").style.display = "none";
+  $("emptyState").style.display = "block";
+  checkJsonSyntax();
+};
+
+function loadManifestText(text, autoRun = false) {
+  pendingPackageBytes = null;
+  $("pkgBadge").style.display = "none";
+  $("manifestText").value = text;
+  $("fileInput").value = "";
+  checkJsonSyntax();
+  if (autoRun) analyseCurrent();
+}
+
+/* File Upload & Drag-and-Drop (.json, .zip, .crx) */
+async function handleUploadedFile(file) {
+  if (!file) return;
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith(".zip") || lower.endsWith(".crx")) {
+    const buf = await file.arrayBuffer();
+    pendingPackageBytes = buf;
+    $("pkgBadge").textContent = `📦 Package loaded: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    $("pkgBadge").style.display = "inline-flex";
+    await analysePackage(buf, file.name);
+  } else {
+    const text = await file.text();
+    loadManifestText(text, true);
+  }
+}
+
+$("fileInput").onchange = e => handleUploadedFile(e.target.files[0]);
+$("dropzone").ondragover = e => { e.preventDefault(); $("dropzone").classList.add("over"); };
+$("dropzone").ondragleave = () => $("dropzone").classList.remove("over");
+$("dropzone").ondrop = e => {
+  e.preventDefault();
+  $("dropzone").classList.remove("over");
+  handleUploadedFile(e.dataTransfer.files[0]);
+};
+
+async function analysePackage(arrayBuffer, filename) {
+  $("btnAnalyse").disabled = true;
+  $("btnAnalyse").textContent = "⏳ Extracting & Analysing...";
+  try {
+    const res = await fetch("/analyse", { method: "POST", body: arrayBuffer });
+    const data = await res.json();
+    if (!res.ok) return showError(data.error);
+    $("manifestText").value = JSON.stringify({
+      manifest_version: data.manifest_version,
+      name: data.name,
+      version: data.version,
+      description: data.description,
+      permissions: data.permissions,
+      optional_permissions: data.optional_permissions,
+      host_permissions: data.host_permissions,
+    }, null, 2);
+    checkJsonSyntax();
+    currentResult = data;
+    renderReport(data);
+    saveScanHistory(data, $("manifestText").value);
+    toast(`Extracted & analysed ${filename}`);
+  } catch {
+    showError("Server not reachable. Run python app.py");
+  } finally {
+    $("btnAnalyse").disabled = false;
+    $("btnAnalyse").textContent = "🛡️ Analyse Extension";
+  }
+}
+
+async function analyseCurrent(remember = true) {
+  const raw = $("manifestText").value.trim();
+  if (!raw) {
+    toast("Paste a manifest.json or drop a file first");
+    return;
+  }
+  $("btnAnalyse").disabled = true;
+  $("btnAnalyse").textContent = "⏳ Analysing...";
+  try {
+    const res = await fetch("/analyse", { method: "POST", body: raw });
+    const data = await res.json();
+    if (!res.ok) return showError(data.error);
+    currentResult = data;
+    renderReport(data);
+    if (remember) saveScanHistory(data, raw);
+  } catch {
+    showError("Server not reachable. Run python app.py");
+  } finally {
+    $("btnAnalyse").disabled = false;
+    $("btnAnalyse").textContent = "🛡️ Analyse Extension";
+  }
+}
+
+$("btnAnalyse").onclick = () => analyseCurrent(true);
+
+function showError(msg) {
+  $("reportContent").style.display = "none";
+  $("emptyState").style.display = "block";
+  $("emptyHeading").textContent = "Could Not Analyse Manifest";
+  $("emptySub").textContent = msg;
+  toast(msg);
+}
+
+/* Render 5-Axis SVG Radar */
+function renderRadar(radarObj) {
+  const svg = $("radarSvg");
+  const axes = ["Data Access", "Network & Traffic", "Code & DOM", "System & Control", "Manifest Hygiene"];
+  const shortLabels = ["Data", "Network", "Code/DOM", "System", "Hygiene"];
+  const cx = 105, cy = 96, maxR = 62;
+  const n = axes.length;
+
+  const pt = (i, r) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+  };
+
+  let html = "";
+  [0.33, 0.66, 1].forEach(scale => {
+    const pts = axes.map((_, i) => pt(i, maxR * scale).map(v => v.toFixed(1)).join(",")).join(" ");
+    html += `<polygon points="${pts}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>`;
+  });
+  axes.forEach((_, i) => {
+    const [x, y] = pt(i, maxR);
+    html += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.2)" stroke-width="1"/>`;
+    const [lx, ly] = pt(i, maxR + 17);
+    html += `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" fill="var(--text-soft)" font-size="10.5" font-weight="600">${shortLabels[i]}</text>`;
+  });
+
+  const dataPts = axes.map((a, i) => {
+    const val = Math.max(8, radarObj[a] || 0) / 100;
+    return pt(i, maxR * val).map(v => v.toFixed(1)).join(",");
+  }).join(" ");
+  html += `<polygon points="${dataPts}" fill="rgba(16,185,129,0.26)" stroke="var(--accent)" stroke-width="2.2"/>`;
+  axes.forEach((a, i) => {
+    const val = Math.max(8, radarObj[a] || 0) / 100;
+    const [x, y] = pt(i, maxR * val);
+    html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="var(--accent-2)"/>`;
+  });
+  svg.innerHTML = html;
+
+  const bars = $("radarBars");
+  bars.replaceChildren(...axes.map(axis => {
+    const v = radarObj[axis] || 0;
+    const row = document.createElement("div");
+    row.className = "rbar-row";
+    const col = v >= 60 ? "var(--crit)" : v >= 30 ? "var(--med)" : "var(--low)";
+    const head = document.createElement("div");
+    head.className = "rbar-head";
+    const s1 = document.createElement("span");
+    s1.textContent = axis;
+    const s2 = document.createElement("span");
+    s2.textContent = v + "/100";
+    s2.style.color = col;
+    head.append(s1, s2);
+    const track = document.createElement("div");
+    track.className = "rbar-track";
+    const fill = document.createElement("div");
+    fill.className = "rbar-fill";
+    fill.style.width = v + "%";
+    fill.style.background = col;
+    track.appendChild(fill);
+    row.append(head, track);
+    return row;
+  }));
+}
+
+function renderFindingsList() {
+  if (!currentResult) return;
+  const filtered = currentResult.findings.filter(f => activeSeverity === "All" || f.severity === activeSeverity);
+  const box = $("findingsList");
+  if (!filtered.length) {
+    const p = document.createElement("p");
+    p.style.cssText = "color:var(--text-soft);font-size:13.5px;padding:12px 0";
+    p.textContent = activeSeverity === "All"
+      ? "No risky permissions or manifest issues flagged."
+      : `No ${activeSeverity} severity findings detected.`;
+    box.replaceChildren(p);
+    return;
+  }
+
+  box.replaceChildren(...filtered.map(f => {
+    const card = document.createElement("div");
+    card.className = "finding-card";
+    card.style.borderLeftColor = SEV_COLOR[f.severity] || "var(--muted)";
+
+    const head = document.createElement("div");
+    head.className = "finding-head";
+    const nm = document.createElement("span");
+    nm.className = "finding-name";
+    nm.textContent = f.name;
+
+    const tags = document.createElement("div");
+    tags.className = "finding-tags";
+
+    const catTag = document.createElement("span");
+    catTag.className = "tag";
+    catTag.textContent = f.category;
+
+    const sevTag = document.createElement("span");
+    sevTag.className = "tag";
+    sevTag.style.background = SEV_BG[f.severity];
+    sevTag.style.color = SEV_COLOR[f.severity];
+    sevTag.textContent = `${f.severity} (+${f.points})`;
+
+    tags.append(catTag, sevTag);
+    head.append(nm, tags);
+
+    const reason = document.createElement("div");
+    reason.className = "finding-reason";
+    reason.textContent = tamilMode ? (f.reason_ta || f.reason) : f.reason;
+
+    const mit = document.createElement("div");
+    mit.className = "finding-mit";
+    mit.textContent = "Mitigation: " + f.mitigation;
+
+    card.append(head, reason, mit);
+    return card;
+  }));
+}
+
+document.querySelectorAll("#severityFilters .fpill").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#severityFilters .fpill").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeSeverity = btn.dataset.sev;
+    renderFindingsList();
+  };
+});
+
+function renderReport(data) {
+  $("emptyState").style.display = "none";
+  $("reportContent").style.display = "block";
+
+  const color = SEV_COLOR[data.level] || "var(--low)";
+  const circ = 2 * Math.PI * 60; // ~377
+  const offset = circ - (data.score / 100) * circ;
+  $("gaugeCircle").style.strokeDasharray = circ.toFixed(1);
+  $("gaugeCircle").style.strokeDashoffset = offset.toFixed(1);
+  $("gaugeCircle").style.stroke = color;
+  $("scoreNum").textContent = data.score;
+  $("scoreNum").style.color = color;
+
+  const vb = $("verdictBadge");
+  vb.textContent = `${data.level} Risk`;
+  vb.style.background = SEV_BG[data.level];
+  vb.style.color = color;
+
+  $("extName").textContent = data.name;
+  $("extDesc").textContent = data.description || "No description provided in manifest.json.";
+
+  const pills = [
+    `v${data.version}`,
+    `Manifest V${data.manifest_version}`,
+    `Background: ${data.background_type}`,
+    `Incognito: ${data.incognito}`,
+    `Content Scripts: ${data.content_scripts_count}`,
+  ];
+  if (data.package_info) {
+    pills.push(`Archive: ${data.package_info.total_files} files (${data.package_info.js_files} JS)`);
+  }
+  $("metaPills").replaceChildren(...pills.map(txt => {
+    const s = document.createElement("span");
+    s.className = "meta-pill";
+    s.textContent = txt;
+    return s;
+  }));
+
+  const adv = $("adviceBanner");
+  adv.textContent = tamilMode ? data.advice_ta : data.advice;
+  adv.style.borderLeftColor = color;
+
+  // Attack chains
+  $("chainsBox").replaceChildren(...(data.attack_chains || []).map(ch => {
+    const box = document.createElement("div");
+    box.className = "chain-alert";
+    const icon = document.createElement("span");
+    icon.textContent = "🚨";
+    const body = document.createElement("div");
+    const st = document.createElement("strong");
+    st.textContent = (tamilMode && ch.title_ta) ? ch.title_ta : ch.title;
+    const sp = document.createElement("span");
+    sp.textContent = ch.summary;
+    body.append(st, sp);
+    box.append(icon, body);
+    return box;
+  }));
+
+  renderRadar(data.radar || {});
+
+  $("countFindings").textContent = data.findings.length;
+  renderFindingsList();
+
+  // Permissions & Hosts subtab
+  const mkChips = (elId, items, clsFn, emptyMsg) => {
+    const el = $(elId);
+    if (!items.length) {
+      const span = document.createElement("span");
+      span.style.cssText = "font-size:12.5px;color:var(--muted)";
+      span.textContent = emptyMsg;
+      el.replaceChildren(span);
+      return;
+    }
+    el.replaceChildren(...items.map(item => {
+      const c = document.createElement("span");
+      c.className = "perm-chip " + (clsFn ? clsFn(item) : "");
+      c.textContent = item;
+      return c;
+    }));
+  };
+
+  mkChips("hostChips", data.host_permissions, h => (h.includes("<all_urls>") || h.includes("*://*/*")) ? "broad" : "", "No host permissions requested.");
+  mkChips("permChips", data.permissions, null, "No required permissions listed.");
+  mkChips("optPermChips", [...(data.optional_permissions || []), ...(data.optional_host_permissions || [])], () => "safe", "None specified.");
+
+  const benignBox = $("benignList");
+  if (!data.benign_permissions.length) {
+    benignBox.innerHTML = `<span style="font-size:12.5px;color:var(--muted)">No low-risk permissions listed.</span>`;
+  } else {
+    benignBox.replaceChildren(...data.benign_permissions.map(bp => {
+      const d = document.createElement("div");
+      d.style.cssText = "font-size:13px;margin-bottom:6px";
+      const chip = document.createElement("span");
+      chip.className = "perm-chip safe";
+      chip.textContent = bp.name;
+      const desc = document.createElement("span");
+      desc.style.marginLeft = "8px";
+      desc.style.color = "var(--text-soft)";
+      desc.textContent = bp.description;
+      d.append(chip, desc);
+      return d;
+    }));
+  }
+
+  // Hardening subtab
+  $("recList").replaceChildren(...data.recommendations.map(r => {
+    const li = document.createElement("li");
+    li.style.marginBottom = "6px";
+    li.textContent = r;
+    return li;
+  }));
+  $("hardenedPre").textContent = JSON.stringify(data.hardened_manifest, null, 2);
+}
+
+/* History */
+function renderHistory() {
+  const box = $("historyList");
+  if (!scanHistory.length) {
+    box.innerHTML = `<span style="font-size:13px;color:var(--muted)">No scans saved yet.</span>`;
+    return;
+  }
+  box.replaceChildren(...scanHistory.map(item => {
+    const btn = document.createElement("button");
+    btn.className = "hist-item";
+    const left = document.createElement("div");
+    left.style.minWidth = "0";
+    const nm = document.createElement("div");
+    nm.className = "hist-name";
+    nm.textContent = item.name;
+    const sub = document.createElement("div");
+    sub.className = "hist-sub";
+    sub.textContent = `${item.level} • ${item.time}`;
+    left.append(nm, sub);
+
+    const badge = document.createElement("span");
+    badge.className = "score-chip";
+    badge.style.background = SEV_BG[item.level] || SEV_BG.Low;
+    badge.style.color = SEV_COLOR[item.level] || SEV_COLOR.Low;
+    badge.textContent = `${item.score}/100`;
+
+    btn.append(left, badge);
+    btn.onclick = () => {
+      loadManifestText(item.text, false);
+      analyseCurrent(false);
+    };
+    return btn;
+  }));
+}
+
+function saveScanHistory(data, rawText) {
+  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  scanHistory = [
+    { name: data.name, score: data.score, level: data.level, time, text: rawText },
+    ...scanHistory.filter(h => h.text !== rawText),
+  ].slice(0, 6);
+  try { localStorage.setItem("eg-history-v2", JSON.stringify(scanHistory)); } catch {}
+  renderHistory();
+}
+
+$("btnClearHistory").onclick = () => {
+  scanHistory = [];
+  try { localStorage.removeItem("eg-history-v2"); } catch {}
+  renderHistory();
+  toast("Scan history cleared");
+};
+
+/* Exports & Copy */
+$("btnCopyHardened").onclick = async () => {
+  if (!currentResult) return;
+  await navigator.clipboard.writeText(JSON.stringify(currentResult.hardened_manifest, null, 2));
+  toast("Copied hardened manifest.json");
+};
+
+function buildTextReport(md = false) {
+  const r = currentResult;
+  const h1 = md ? "# " : "";
+  const h2 = md ? "## " : "";
+  const lines = [
+    `${h1}ExtensionGuard Security Audit: ${r.name}`,
+    `Version: ${r.version} | Manifest V${r.manifest_version}`,
+    `Risk Score: ${r.score}/100 (${r.level})`,
+    `Verdict: ${r.advice}`,
+    "",
+    `${h2}Findings (${r.findings.length})`,
+    ...r.findings.map(f => `- [${f.severity}] ${f.name} (+${f.points}): ${f.reason}`),
+    "",
+    `${h2}Hardening Recommendations`,
+    ...r.recommendations.map(rec => `- ${rec}`),
+  ];
+  return lines.join("\n");
+}
+
+function downloadBlob(filename, content, mime) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+$("btnCopySummary").onclick = async () => {
+  if (!currentResult) return;
+  await navigator.clipboard.writeText(buildTextReport(false));
+  toast("Copied audit summary to clipboard");
+};
+$("btnDownloadMd").onclick = () => currentResult && downloadBlob("extensionguard-audit.md", buildTextReport(true), "text/markdown");
+$("btnDownloadTxt").onclick = () => currentResult && downloadBlob("extensionguard-audit.txt", buildTextReport(false), "text/plain");
+$("btnDownloadJson").onclick = () => currentResult && downloadBlob("extensionguard-audit.json", JSON.stringify(currentResult, null, 2), "application/json");
+
+/* Compare View */
+$("btnDemoCompare").onclick = () => {
+  const v1 = {
+    manifest_version: 3,
+    name: "Quick Color Picker",
+    version: "1.0.0",
+    permissions: ["activeTab", "storage"],
+  };
+  const v2 = {
+    manifest_version: 3,
+    name: "Quick Color Picker",
+    version: "2.1.0",
+    permissions: ["activeTab", "storage", "cookies", "webRequest", "scripting"],
+    host_permissions: ["<all_urls>"],
+  };
+  $("compareA").value = JSON.stringify(v1, null, 2);
+  $("compareB").value = JSON.stringify(v2, null, 2);
+  runCompare();
+};
+
+async function runCompare() {
+  const a = $("compareA").value.trim();
+  const b = $("compareB").value.trim();
+  if (!a || !b) return toast("Paste both Manifest A and Manifest B first");
+  try {
+    const res = await fetch("/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ a, b }),
+    });
+    const d = await res.json();
+    if (!res.ok) return toast(d.error);
+
+    const out = $("compareResult");
+    out.style.display = "block";
+    const deltaSign = d.score_delta > 0 ? "+" : "";
+    const deltaCol = d.score_delta > 0 ? "var(--crit)" : d.score_delta < 0 ? "var(--low)" : "var(--text-soft)";
+
+    out.innerHTML = "";
+    const banner = document.createElement("div");
+    banner.className = "advice-banner";
+    banner.style.borderLeftColor = deltaCol;
+    const bVerdict = document.createElement("strong");
+    bVerdict.textContent = d.verdict;
+    const bScores = document.createElement("strong");
+    bScores.textContent = `${d.a.score}/100 (${d.a.level}) → ${d.b.score}/100 (${d.b.level})`;
+    const bDelta = document.createElement("span");
+    bDelta.style.cssText = `color:${deltaCol};font-weight:700`;
+    bDelta.textContent = ` (${deltaSign}${d.score_delta})`;
+    banner.append(bVerdict, document.createTextNode(" — Score changed: "), bScores, bDelta);
+    out.appendChild(banner);
+
+    const grid = document.createElement("div");
+    grid.className = "diff-cards";
+    const mkDiffBox = (title, items, color) => {
+      const box = document.createElement("div");
+      box.className = "diff-box";
+      const h = document.createElement("h4");
+      h.textContent = title;
+      h.style.color = color;
+      box.appendChild(h);
+      if (!items.length) {
+        const p = document.createElement("span");
+        p.style.cssText = "font-size:12.5px;color:var(--muted)";
+        p.textContent = "None";
+        box.appendChild(p);
+      } else {
+        const wrap = document.createElement("div");
+        wrap.className = "chip-wrap";
+        wrap.style.margin = "0";
+        items.forEach(it => {
+          const c = document.createElement("span");
+          c.className = "perm-chip";
+          c.textContent = it;
+          wrap.appendChild(c);
+        });
+        box.appendChild(wrap);
+      }
+      return box;
+    };
+
+    grid.append(
+      mkDiffBox("➕ Added Permissions", d.added_permissions, "var(--crit)"),
+      mkDiffBox("➖ Removed Permissions", d.removed_permissions, "var(--low)"),
+      mkDiffBox("🌐 Added Host Scopes", d.added_hosts, "var(--high)"),
+      mkDiffBox("🚨 New Attack Chains", d.new_attack_chains, "var(--crit)")
+    );
+    out.appendChild(grid);
+  } catch {
+    toast("Comparison failed — check JSON syntax");
+  }
+}
+$("btnRunCompare").onclick = runCompare;
+
+/* Catalog View */
+function renderCatalog() {
+  const q = $("catalogSearch").value.trim().toLowerCase();
+  const grid = $("catalogGrid");
+  let items = [];
+  if (activeCat === "Safe") {
+    items = catalogData.safe.map(s => ({
+      name: s.name,
+      points: 0,
+      category: "Safe / Benign",
+      severity: "Low",
+      reason: s.reason,
+      mitigation: "Generally safe least-privilege API.",
+    }));
+  } else {
+    items = catalogData.risky.filter(r => activeCat === "All" || r.category === activeCat);
+    if (activeCat === "All") {
+      items = items.concat(catalogData.safe.map(s => ({
+        name: s.name, points: 0, category: "Safe / Benign", severity: "Low",
+        reason: s.reason, mitigation: "Generally safe least-privilege API.",
+      })));
+    }
+  }
+  if (q) {
+    items = items.filter(i => i.name.toLowerCase().includes(q) || i.reason.toLowerCase().includes(q));
+  }
+  grid.replaceChildren(...items.map(it => {
+    const card = document.createElement("div");
+    card.className = "finding-card";
+    card.style.margin = "0";
+    card.style.borderLeftColor = it.points === 0 ? "var(--low)" : SEV_COLOR[it.severity];
+    const head = document.createElement("div");
+    head.className = "finding-head";
+    const nm = document.createElement("span");
+    nm.className = "finding-name";
+    nm.textContent = it.name;
+    const tg = document.createElement("span");
+    tg.className = "tag";
+    tg.style.background = it.points === 0 ? SEV_BG.Low : SEV_BG[it.severity];
+    tg.style.color = it.points === 0 ? "var(--low)" : SEV_COLOR[it.severity];
+    tg.textContent = it.points === 0 ? "Safe (0 pts)" : `${it.severity} (+${it.points})`;
+    head.append(nm, tg);
+
+    const cat = document.createElement("div");
+    cat.style.cssText = "font-size:11.5px;color:var(--muted);margin-bottom:4px";
+    cat.textContent = it.category;
+
+    const rsn = document.createElement("div");
+    rsn.className = "finding-reason";
+    rsn.textContent = it.reason;
+
+    card.append(head, cat, rsn);
+    return card;
+  }));
+}
+
+$("catalogSearch").addEventListener("input", renderCatalog);
+document.querySelectorAll("#catalogCats .fpill").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#catalogCats .fpill").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeCat = btn.dataset.cat;
+    renderCatalog();
+  };
+});
+
+/* Guide Copy */
+$("btnCopyPath").onclick = async () => {
+  await navigator.clipboard.writeText($("winPath").textContent);
+  toast("Copied Windows Chrome Extensions path");
+};
+
+/* Bootstrap Data from Backend */
+async function bootstrap() {
+  renderHistory();
+  try {
+    const [sRes, cRes] = await Promise.all([fetch("/samples"), fetch("/catalog")]);
+    if (sRes.ok) {
+      const sData = await sRes.json();
+      samples = sData.samples || [];
+      const deck = $("heroSamples");
+      deck.replaceChildren(...samples.slice(0, 4).map(s => {
+        const card = document.createElement("button");
+        card.className = "deck-card";
+        const t = document.createElement("div");
+        t.className = "deck-card-title";
+        t.textContent = s.label;
+        const m = document.createElement("div");
+        m.className = "deck-card-meta";
+        m.textContent = s.badge;
+        card.append(t, m);
+        card.onclick = () => {
+          switchView("scanner");
+          loadManifestText(JSON.stringify(s.manifest, null, 2), true);
+          $("scanner-anchor").scrollIntoView({ behavior: "smooth" });
+        };
+        return card;
+      }));
+
+      const findSample = id => samples.find(s => s.id === id) || samples[0];
+      $("btnLoadRisky").onclick = () => {
+        const s = findSample("risky-coupon");
+        if (s) loadManifestText(JSON.stringify(s.manifest, null, 2), false);
+      };
+      $("btnLoadSafe").onclick = () => {
+        const s = findSample("safe-notes");
+        if (s) loadManifestText(JSON.stringify(s.manifest, null, 2), false);
+      };
+      $("ctaRisky").onclick = () => {
+        switchView("scanner");
+        const s = findSample("suspicious-vpn") || findSample("risky-coupon");
+        if (s) loadManifestText(JSON.stringify(s.manifest, null, 2), true);
+        $("scanner-anchor").scrollIntoView({ behavior: "smooth" });
+      };
+    }
+    if (cRes.ok) {
+      catalogData = await cRes.json();
+      renderCatalog();
+    }
+  } catch {
+    toast("Offline mode: start python app.py to enable live analysis");
+  }
+}
+
+bootstrap();
+</script>
+</body>
+</html>
